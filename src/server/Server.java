@@ -8,9 +8,11 @@ import java.net.Socket;
 public class Server {
     private ServerSocket serverSocket;
     private volatile boolean running;
+    private StudentManager studentManager;
 
     public Server(int port) throws IOException {
         serverSocket = new ServerSocket(port);
+        studentManager = new StudentManager();
     }
 
     public void start() {
@@ -21,7 +23,7 @@ public class Server {
             try {
                 Socket clientSocket = serverSocket.accept();
                 System.out.println("Client connected: " + clientSocket.getInetAddress());
-                ClientHandler clientHandler = new ClientHandler(clientSocket);
+                ClientHandler clientHandler = new ClientHandler(clientSocket, studentManager);
                 Thread thread = new Thread(clientHandler);
                 thread.start();
 

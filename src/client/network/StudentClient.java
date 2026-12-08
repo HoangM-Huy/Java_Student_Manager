@@ -1,11 +1,13 @@
 package client.network;
 
-import java.net.Socket;
+import common.Message;
+import common.MessageType;
+import common.Student;
+import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
-import java.io.IOException;
-
-import common.Message;
+import java.net.Socket;
+import java.util.List;
 
 public class StudentClient {
 
@@ -21,7 +23,8 @@ public class StudentClient {
         input = new ObjectInputStream(socket.getInputStream());
     }
 
-    public void sendMessage(Message message) throws IOException {
+    public synchronized void sendMessage(Message message) throws IOException {
+        output.reset();
         output.writeObject(message);
         output.flush();
     }
@@ -32,6 +35,48 @@ public class StudentClient {
 
     public boolean isConnected() {
         return socket != null && socket.isConnected() && !socket.isClosed();
+    }
+
+    public boolean isReady() {
+        return isConnected() && input != null && output != null;
+    }
+
+    public List<Student> getStudents(String sortOption)
+        throws IOException, ClassNotFoundException {
+
+        sendMessage(new Message(MessageType.GET_STUDENT, null, null, sortOption));
+
+        Message response = receiveMessage();
+
+        if (response.getType() == MessageType.STUDENT_LIST) {
+            return response.getStudents();
+        }
+
+        return null;
+    }
+
+    public boolean addStudent(Student student)
+        throws IOException, ClassNotFoundException {
+        sendMessage(new Message(MessageType.ADD_STUDENT, student, null, null));
+        Message response = receiveMessage();
+        return response.getType() == MessageType.SUCCESS;
+    }
+
+    public boolean updateStudent(Student student) throws IOException, ClassNotFoundException {
+        sendMessage(new Message(MessageType.UPDATE_STUDENT, student, null, null));
+
+        Message response = receiveMessage();
+        return response.getType() == MessageType.SUCCESS;
+    }
+
+    public boolean deleteStudent(String id)
+        throws IOException, ClassNotFoundException {
+
+        Student student = new Student(id, null, 0.0, null, null);
+        sendMessage(new Message(MessageType.DELETE_STUDENT, student, null, null));
+
+        Message response = receiveMessage();
+        return response.getType() == MessageType.SUCCESS;
     }
 
     public void disconnect() {

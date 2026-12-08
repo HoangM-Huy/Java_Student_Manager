@@ -1,6 +1,8 @@
 package server;
+import common.Student;
 import java.io.IOException;
 import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -8,7 +10,6 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import common.Student;
 
 public class StudentManager {
     private List<Student> students;
@@ -43,21 +44,39 @@ public class StudentManager {
         }
     }
 
-    public synchronized boolean addStudent(Student student) {
+    private void saveStudent(Student student) throws IOException {
+        Path filePath = dataDirectory.resolve(student.getID() + ".dat");
+
+        try (ObjectOutputStream output = new ObjectOutputStream(Files.newOutputStream(filePath))) {
+            output.writeObject(student);
+        }
+    }
+
+    public synchronized boolean addStudent(Student student) throws IOException {
+        if (student == null || !isValidID(student.getID())) {
+            return false;
+        }
         for (Student existing : students) {
             if (existing.getID().equals(student.getID())) {
                 return false;
             }
         }
 
+        saveStudent(student);
         students.add(student);
+
         return true;
     }
 
-    public synchronized boolean updateStudent(Student student) {
+    public synchronized boolean updateStudent(Student student) throws IOException {
+        if (student == null || !isValidID(student.getID())) {
+            return false;
+        }
         for (int i = 0; i < students.size(); i++) {
             if (students.get(i).getID().equals(student.getID())) {
+                saveStudent(student);
                 students.set(i, student);
+
                 return true;
             }
         }
@@ -65,10 +84,17 @@ public class StudentManager {
         return false;
     }
 
-    public synchronized boolean deleteStudent(String id) {
+    public synchronized boolean deleteStudent(String id) throws IOException {
+        if (!isValidID(id)) {
+            return false;
+        }
         for (int i = 0; i < students.size(); i++) {
             if (students.get(i).getID().equals(id)) {
+                Path filePath = dataDirectory.resolve(id + ".dat");
+
+                Files.deleteIfExists(filePath);
                 students.remove(i);
+
                 return true;
             }
         }
@@ -94,5 +120,23 @@ public class StudentManager {
         sortedStudents.sort(Comparator.comparingDouble(Student::getGPA));
 
         return sortedStudents;
+    }
+
+    private boolean isValidID(String id) {
+        return id != null && id.matches("[a-zA-Z0-9_-]+");
+    }
+
+    public synchronized Student getStudentByID(String id) {
+        if (!isValidID(id)) {
+            return null;
+        }
+
+        for (Student student : students) {
+            if (student.getID().equals(id)) {
+                return student;
+            }
+        }
+
+        return null;
     }
 }
