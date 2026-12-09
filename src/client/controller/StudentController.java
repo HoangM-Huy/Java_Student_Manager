@@ -83,4 +83,29 @@ public class StudentController {
     public void sortStudents(String sortOption) {
         loadStudents(sortOption);
     }
+
+    public void uploadImage(String id, byte[] imageData) {
+        try {
+            boolean uploaded = studentClient.uploadImage(id, imageData);
+
+            if (uploaded) {
+                view.showMessage("Image uploaded successfully.");
+            } else {
+                view.showMessage("Failed to upload image.");
+            }
+
+        } catch (IOException | ClassNotFoundException e) {
+            view.showMessage("Connection error: " + e.getMessage());
+        }
+    }
+
+    public byte[] getImage(String id) {
+        try {
+            return studentClient.getImage(id);
+
+        } catch (IOException | ClassNotFoundException e) {
+            view.showMessage("Connection error: " + e.getMessage());
+            return null;
+        }
+    }
 }

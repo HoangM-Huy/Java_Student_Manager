@@ -120,6 +120,20 @@ public class ClientHandler implements Runnable {
                 ));
                 break;
 
+            case UPLOAD_IMAGE:
+                handleImageUpload(message);
+                break;
+
+            case GET_IMAGE:
+                if (message.getStudent() == null) {
+                    sendMessage(new Message(
+                            MessageType.FAILURE, null, null, "Invalid student ID."
+                    ));
+                } else {
+                    handleImageRequest(message.getStudent().getID());
+                }
+                break;
+
             default:
                 sendMessage(new Message(MessageType.FAILURE, null, null, "Unsupported request."));
                 break;
@@ -159,6 +173,58 @@ public class ClientHandler implements Runnable {
             }
         } catch (IOException e) {
             e.printStackTrace();
+        }
+    }
+
+    private void handleImageUpload(Message message) {
+        try {
+            if (message.getStudent() == null) {
+                sendMessage(new Message(MessageType.FAILURE, null, null, "Invalid student ID."));
+                return;
+            }
+
+            Object receivedData = input.readObject();
+
+            if (!(receivedData instanceof byte[])) {
+                sendMessage(new Message(MessageType.FAILURE, null, null, "Invalid image data."));
+                return;
+            }
+
+            boolean saved = studentManager.saveImage(
+                    message.getStudent().getID(),
+                    (byte[]) receivedData
+            );
+
+            sendMessage(new Message(
+                    saved ? MessageType.SUCCESS : MessageType.FAILURE,
+                    null, null,
+                    saved ? "Image uploaded successfully." : "Could not save image."
+            ));
+
+        } catch (IOException | ClassNotFoundException e) {
+            sendMessage(new Message(MessageType.FAILURE, null, null, "Image upload failed."));
+        }
+    }
+
+    private void handleImageRequest(String id) {
+        try {
+            byte[] imageData = studentManager.getImage(id);
+
+            if (imageData == null) {
+                sendMessage(new Message(MessageType.FAILURE, null, null, "Image not found."));
+                return;
+            }
+
+            sendMessage(new Message(MessageType.IMAGE_DATA, null, null, "Image retrieved."));
+
+            synchronized (this) {
+                output.reset();
+                output.writeObject(imageData);
+                output.flush();
+            }
+
+        } catch (IOException e) {
+            sendMessage(new Message(MessageType.FAILURE, null, null, "Could not retrieve image."));
         }
     }
 }

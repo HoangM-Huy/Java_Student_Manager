@@ -2,8 +2,14 @@ package client.view;
 
 import common.Student;
 import java.awt.*;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.List;
+
+import javax.imageio.ImageIO;
 import javax.swing.*;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
 import client.controller.StudentController;
 
@@ -30,6 +36,16 @@ public class StudentManagementFrame extends JFrame {
     private JButton refreshButton;
 
     private JComboBox<String> sortComboBox;
+
+    private JLabel imagePreviewLabel;
+
+    private JButton chooseImageButton;
+    private JButton uploadImageButton;
+
+    private File selectedImageFile;
+    private byte[] selectedImageData;
+
+    private static final long MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
     public StudentManagementFrame() {
         setTitle("Student Management System");
@@ -72,6 +88,13 @@ public class StudentManagementFrame extends JFrame {
                 );
 
                 populateForm(student);
+
+            } else {
+                selectedImageFile = null;
+                selectedImageData = null;
+
+                imagePreviewLabel.setIcon(null);
+                imagePreviewLabel.setText("No image selected");
             }
         }
     });
@@ -109,6 +132,97 @@ public class StudentManagementFrame extends JFrame {
         formPanel = new JPanel(new GridBagLayout());
         formPanel.setBorder(BorderFactory.createTitledBorder("Student Information"));
         bottomPanel.add(formPanel, BorderLayout.CENTER);
+
+        JPanel imagePanel = new JPanel(new BorderLayout(5, 5));
+        imagePanel.setBorder(BorderFactory.createTitledBorder("Student Image"));
+        imagePanel.setPreferredSize(new Dimension(200, 200));
+
+        imagePreviewLabel = new JLabel("No image selected", SwingConstants.CENTER);
+        imagePreviewLabel.setPreferredSize(new Dimension(180, 140));
+        imagePanel.add(imagePreviewLabel, BorderLayout.CENTER);
+
+        JPanel imageButtonPanel = new JPanel(new GridLayout(2, 1, 5, 5));
+
+        chooseImageButton = new JButton("Choose Image");
+        uploadImageButton = new JButton("Upload Image");
+
+        chooseImageButton.addActionListener(event -> {
+            JFileChooser fileChooser = new JFileChooser();
+            FileNameExtensionFilter filter =
+                    new FileNameExtensionFilter(
+                            "Image Files (JPG, PNG, JPEG)",
+                            "jpg", "jpeg", "png"
+                    );
+
+            fileChooser.setFileFilter(filter);
+            int result = fileChooser.showOpenDialog(this);
+
+            if (result == JFileChooser.APPROVE_OPTION) {
+                selectedImageFile = fileChooser.getSelectedFile();
+                if (selectedImageFile.length() > MAX_IMAGE_SIZE) {
+                    showMessage("Image size must not exceed 5 MB.");
+
+                    selectedImageFile = null;
+                    selectedImageData = null;
+
+                    return;
+                }
+
+                try {
+                    selectedImageData = Files.readAllBytes(
+                            selectedImageFile.toPath()
+                    );
+
+                    Image image = ImageIO.read(selectedImageFile);
+
+                    if (image == null) {
+                        showMessage("Invalid image file.");
+                        selectedImageFile = null;
+                        selectedImageData = null;
+                        return;
+                    }
+
+                    Image scaledImage = image.getScaledInstance(
+                            180, 140, Image.SCALE_SMOOTH
+                    );
+
+                    imagePreviewLabel.setText("");
+                    imagePreviewLabel.setIcon(new ImageIcon(scaledImage));
+
+                } catch (IOException e) {
+                    showMessage("Could not load image: " + e.getMessage());
+                    selectedImageFile = null;
+                    selectedImageData = null;
+                }
+            }
+        });
+
+        uploadImageButton.addActionListener(event -> {
+            if (controller == null) {
+                showMessage("Controller is not initialized.");
+                return;
+            }
+
+            String selectedID = getSelectedStudentID();
+
+            if (selectedID == null) {
+                return;
+            }
+
+            if (selectedImageData == null) {
+                showMessage("Please choose an image first.");
+                return;
+            }
+
+            controller.uploadImage(selectedID, selectedImageData);
+        });
+
+        imageButtonPanel.add(chooseImageButton);
+        imageButtonPanel.add(uploadImageButton);
+
+        imagePanel.add(imageButtonPanel, BorderLayout.SOUTH);
+
+        bottomPanel.add(imagePanel, BorderLayout.EAST);
 
         GridBagConstraints gbc = new GridBagConstraints();
         gbc.insets = new Insets(5, 10, 5, 10);
@@ -309,6 +423,12 @@ public class StudentManagementFrame extends JFrame {
         notesArea.setText("");
 
         studentTable.clearSelection();
+
+        selectedImageFile = null;
+        selectedImageData = null;
+
+        imagePreviewLabel.setIcon(null);
+        imagePreviewLabel.setText("No image selected");
     }
 
     public Student getStudentFromForm() {
@@ -355,5 +475,24 @@ public class StudentManagementFrame extends JFrame {
         gpaField.setText(String.valueOf(student.getGPA()));
         addressField.setText(student.getAddress());
         notesArea.setText(student.getNotes());
+
+        selectedImageFile = null;
+        selectedImageData = null;
+
+        byte[] imageData = controller.getImage(student.getID());
+
+        if (imageData != null) {
+            ImageIcon imageIcon = new ImageIcon(imageData);
+
+            Image image = imageIcon.getImage().getScaledInstance(
+                    180, 140, Image.SCALE_SMOOTH
+            );
+
+            imagePreviewLabel.setText("");
+            imagePreviewLabel.setIcon(new ImageIcon(image));
+        } else {
+            imagePreviewLabel.setIcon(null);
+            imagePreviewLabel.setText("No image available");
+        }
     }
 }

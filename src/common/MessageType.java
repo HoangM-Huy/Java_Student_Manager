@@ -8,5 +8,9 @@ public enum MessageType {
 
     SUCCESS,
     FAILURE,
-    STUDENT_LIST
+    STUDENT_LIST,
+
+    UPLOAD_IMAGE,
+    GET_IMAGE,
+    IMAGE_DATA
 }

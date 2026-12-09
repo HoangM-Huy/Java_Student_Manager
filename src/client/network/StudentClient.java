@@ -41,8 +41,7 @@ public class StudentClient {
         return isConnected() && input != null && output != null;
     }
 
-    public List<Student> getStudents(String sortOption)
-        throws IOException, ClassNotFoundException {
+    public List<Student> getStudents(String sortOption) throws IOException, ClassNotFoundException {
 
         sendMessage(new Message(MessageType.GET_STUDENT, null, null, sortOption));
 
@@ -55,8 +54,7 @@ public class StudentClient {
         return null;
     }
 
-    public boolean addStudent(Student student)
-        throws IOException, ClassNotFoundException {
+    public boolean addStudent(Student student) throws IOException, ClassNotFoundException {
         sendMessage(new Message(MessageType.ADD_STUDENT, student, null, null));
         Message response = receiveMessage();
         return response.getType() == MessageType.SUCCESS;
@@ -69,14 +67,42 @@ public class StudentClient {
         return response.getType() == MessageType.SUCCESS;
     }
 
-    public boolean deleteStudent(String id)
-        throws IOException, ClassNotFoundException {
-
+    public boolean deleteStudent(String id) throws IOException, ClassNotFoundException {
         Student student = new Student(id, null, 0.0, null, null);
         sendMessage(new Message(MessageType.DELETE_STUDENT, student, null, null));
 
         Message response = receiveMessage();
         return response.getType() == MessageType.SUCCESS;
+    }
+
+    public boolean uploadImage(String id, byte[] imageData) throws IOException, ClassNotFoundException {
+        Student student = new Student(id, null, 0.0, null, null);
+        sendMessage(new Message(MessageType.UPLOAD_IMAGE, student, null, null));
+
+        output.reset();
+        output.writeObject(imageData);
+        output.flush();
+
+        Message response = receiveMessage();
+        return response != null && response.getType() == MessageType.SUCCESS;
+    }
+
+    public byte[] getImage(String id)throws IOException, ClassNotFoundException {
+        Student student = new Student(id, null, 0.0, null, null);
+        sendMessage(new Message(MessageType.GET_IMAGE, student, null, null));
+
+        Message response = receiveMessage();
+        if (response == null || response.getType() != MessageType.IMAGE_DATA) {
+            return null;
+        }
+
+        Object receivedData = input.readObject();
+
+        if (receivedData instanceof byte[]) {
+            return (byte[]) receivedData;
+        }
+
+        return null;
     }
 
     public void disconnect() {

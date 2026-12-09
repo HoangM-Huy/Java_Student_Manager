@@ -14,11 +14,13 @@ import java.util.List;
 public class StudentManager {
     private List<Student> students;
     private final Path dataDirectory = Paths.get("data", "students");
+    private final Path imageDirectory = Paths.get("data", "students", "images");
 
     public StudentManager() throws IOException {
         students = new ArrayList<>();
 
         Files.createDirectories(dataDirectory);
+        Files.createDirectories(imageDirectory);
 
         loadStudents();
     }
@@ -93,6 +95,10 @@ public class StudentManager {
                 Path filePath = dataDirectory.resolve(id + ".dat");
 
                 Files.deleteIfExists(filePath);
+
+                Path imagePath = imageDirectory.resolve(id + ".img");
+                Files.deleteIfExists(imagePath);
+
                 students.remove(i);
 
                 return true;
@@ -138,5 +144,30 @@ public class StudentManager {
         }
 
         return null;
+    }
+
+    public synchronized boolean saveImage(String id, byte[] imageData) throws IOException {
+        if (!isValidID(id) || imageData == null) {
+            return false;
+        }
+
+        Path imagePath = imageDirectory.resolve(id + ".img");
+        Files.write(imagePath, imageData);
+
+        return true;
+    }
+
+    public synchronized byte[] getImage(String id) throws IOException {
+        if (!isValidID(id)) {
+            return null;
+        }
+
+        Path imagePath = imageDirectory.resolve(id + ".img");
+
+        if (!Files.exists(imagePath)) {
+            return null;
+        }
+
+        return Files.readAllBytes(imagePath);
     }
 }
